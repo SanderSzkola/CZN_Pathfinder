@@ -335,6 +335,7 @@ class PipelineGUI:
         table_area.pack(side="right", padx=(5, 0))
 
         self._score_table_buttons = []
+        button_styles = ["info-toolbutton", "success-toolbutton", "danger-toolbutton"]
         for table_index in range(1, TABLES_PER_SEASON + 1):
             btn = tb.Radiobutton(
                 table_area,
@@ -342,7 +343,7 @@ class PipelineGUI:
                 variable=self.score_mode,
                 value=f"{self._get_current_score_season()}:{table_index}",
                 command=self._on_score_mode_change,
-                bootstyle="info-toolbutton",
+                bootstyle=button_styles[0] if not Settings.apply_map_tint else button_styles[table_index],
                 padding=4,
             )
             btn.pack(side="left", fill="x", expand=True)

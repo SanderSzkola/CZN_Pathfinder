@@ -8,15 +8,17 @@ import numpy as np
 import random
 
 from utils.path_converter import get_path
+from data.score_table import ScoreTable
+from data.settings import Settings
 
 GRID = 70
 ICON_SCALE = 0.35
 MODIFIER_Y_OFFSET = -5
 MIN_COLS = 17
 MIN_UI_ROWS = 8  # 5 from game map + 2 for counters + 1 for top / bottom padding
-MAX_GAME_ROW_INDEX = 4 # 0-4 so 5 total, hardcoded so map stays consistent in case real map has less
+MAX_GAME_ROW_INDEX = 4  # 0-4 so 5 total, hardcoded so map stays consistent in case real map has less
 _BG_CACHE = None
-_LAST_IMAGE = None
+_LAST_BACKGROUND = None
 
 
 def load_map(path: str):
@@ -224,6 +226,18 @@ def draw_encounter_row(
                     font, scale, (0, 0, 0, 255), thick, cv2.LINE_AA)
 
 
+def apply_tint(mode: int = 0, image=_LAST_BACKGROUND):
+    alpha = 0.3
+    colors = [[0, 0, 0], [0, 40, 0], [0, 0, 40]]
+    mode = mode % len(colors)
+    out = image.copy()
+    out[:, :, :3] = (
+            out[:, :, :3] * (1 - alpha) +
+            np.array(colors[mode], dtype=np.float32) * alpha
+    ).clip(0, 255).astype(np.uint8)
+    return out
+
+
 def draw_map(
         map_data: Union[str, dict],
         best_path: Optional[List[str]] = None,
@@ -375,18 +389,20 @@ def draw_map(
     pad = GRID // 2
     fg = canvas[pad:-pad]
 
-    global _LAST_IMAGE
-    if (_LAST_IMAGE is None
-            or _LAST_IMAGE.shape[0] != height - GRID
-            or _LAST_IMAGE.shape[1] != width):
+    global _LAST_BACKGROUND
+    if (_LAST_BACKGROUND is None
+            or _LAST_BACKGROUND.shape[0] != height - GRID
+            or _LAST_BACKGROUND.shape[1] != width):
         bg = make_tiled_background(
             get_path(["Images", "Map_background"]),
             height - GRID,
             width
         )
-        _LAST_IMAGE = bg.copy()
+        _LAST_BACKGROUND = bg.copy()
     else:
-        bg = _LAST_IMAGE.copy()
+        bg = _LAST_BACKGROUND.copy()
+    if Settings.apply_map_tint:
+        bg = apply_tint(ScoreTable.active_table, bg)
 
     bar_h = GRID * 2  # grey bar on bottom
     bar_y0 = bg.shape[0] - bar_h

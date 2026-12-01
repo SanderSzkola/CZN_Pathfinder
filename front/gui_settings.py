@@ -95,6 +95,7 @@ class SettingsPanel(tb.Toplevel):
         row = self._add_bool(parent, row, "Request admin on startup", "request_admin")
         row = self._add_bool(parent, row, "Dark mode", "darkmode")
         row = self._add_bool(parent, row, "Auto import score table", "auto_import_score")
+        row = self._add_bool(parent, row, "Add color to map and score buttons", "apply_map_tint")
 
         row = self._add_separator(parent, row)
         row = self._add_bool(parent, row, "Detect keyboard", "keyboard_input")

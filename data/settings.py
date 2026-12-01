@@ -54,6 +54,7 @@ class Settings:
     testmode: bool = False
     request_admin: bool = False
     auto_import_score: bool = True
+    apply_map_tint: bool = False
     autoupdate: bool = True
     last_update_check: datetime | None = None
     remote_version: str | None = None
