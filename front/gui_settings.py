@@ -95,12 +95,14 @@ class SettingsPanel(tb.Toplevel):
         row = self._add_bool(parent, row, "Request admin on startup", "request_admin")
         row = self._add_bool(parent, row, "Dark mode", "darkmode")
         row = self._add_bool(parent, row, "Auto import score table", "auto_import_score")
+        row = self._add_bool(parent, row, "Add color to map and score buttons", "apply_map_tint")
 
         row = self._add_separator(parent, row)
         row = self._add_bool(parent, row, "Detect keyboard", "keyboard_input")
         row = self._add_explanation(parent, row, "Allows for calling scanners directly from the game")
         row = self._add_field(parent, row, "Run automatic scanner", "keyboard_input_autoscanner")
         row = self._add_field(parent, row, "Run halfauto scanner", "keyboard_input_halfautoscanner")
+        row = self._add_field(parent, row, "Switch score mode", "keyboard_input_switch_score")
         row = self._add_explanation(parent, row, "Accepts letters and digits, alone or joined by + sign")
 
         row = self._add_separator(parent, row)
@@ -133,7 +135,7 @@ class SettingsPanel(tb.Toplevel):
         if mod in self._mod_icons:
             return self._mod_icons[mod]
 
-        folder = get_path(["Images", "Modifier_1600"])
+        folder = get_path(["Images", "Modifier_bigForUI"])
         img = load_icon(folder, mod)
         if img.shape[2] == 4:
             img = cv2.cvtColor(img, cv2.COLOR_BGRA2RGBA)

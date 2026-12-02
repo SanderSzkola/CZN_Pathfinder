@@ -3,6 +3,7 @@ import os
 import threading
 import time
 import tkinter as tk
+import tkinter.font as tkfont
 from tkinter import filedialog
 import ttkbootstrap as tb
 import cv2
@@ -17,7 +18,7 @@ import webbrowser
 import re
 
 from data.score_config import SEASONS
-from data.score_table import ScoreTable
+from data.score_table import ScoreTable, TABLES_PER_SEASON
 from data.settings import Settings
 from front.drawer import draw_map, load_icon
 from front.fake_window_for_app_testing import open_fake_map
@@ -37,11 +38,15 @@ class PipelineGUI:
         self.is_admin = is_admin
         self.map_scale_normal = Settings.ui_map_image_scale_normal / 100  # as %
         self.map_scale_mini = Settings.ui_map_image_scale_mini / 100  # as %
-        self._is_mini = False
         self.left_panel_w = 1190
         self.left_panel_h = 490
         self.right_panel_w = 410
         self.right_panel_h = 490
+        self.mini_status_panel_w = 24
+        self._is_mini = False
+        self._mini_window_focused = False
+        self.root.bind("<FocusIn>", self._on_window_focus)
+        self.root.bind("<FocusOut>", self._on_window_focus)
 
         if self.low_res:
             big_left_panel_w = self.left_panel_w
@@ -60,7 +65,7 @@ class PipelineGUI:
         self.last_image = None
         self.last_path = None
         self.log_file_path = get_path("log_file.log")
-        self.score_mode = tk.StringVar(value=ScoreTable.active_season)
+        self.score_mode = None
         self._delayed_pathfinder_id = None
         self._icons = {}
         self._blink_state = False
@@ -101,7 +106,7 @@ class PipelineGUI:
             Settings.ui_window_offset_x_mini = int(self.root.winfo_screenwidth() / 2)
 
         if self._is_mini:
-            self.window_w = scaled_w
+            self.window_w = scaled_w + self.mini_status_panel_w
             self.window_h = scaled_h
             window_x = Settings.ui_window_offset_x_mini if Settings.ui_window_offset_x_mini >= 0 else 0
             window_y = Settings.ui_window_offset_y_mini if Settings.ui_window_offset_y_mini >= 0 else 0
@@ -111,16 +116,24 @@ class PipelineGUI:
             window_x = Settings.ui_window_offset_x if Settings.ui_window_offset_x >= 0 else 0
             window_y = Settings.ui_window_offset_y if Settings.ui_window_offset_y >= 0 else 0
 
+        if hasattr(self, "left_image_panel"):
+            self.left_image_panel.configure(width=scaled_w, height=scaled_h)
+            self.mini_status_panel.configure(width=self.mini_status_panel_w, height=scaled_h)
+            self._update_panel_visibility()
+
         self.root.geometry(f"{self.window_w}x{self.window_h}+{window_x}+{window_y}")
         self.root.update()
         if hasattr(self, "_last_pil") and self._last_pil is not None:
             self.display_image(self._last_pil)
+        if self._is_mini:
+            self._refresh_mini_status_focus()
 
     def _build_ui(self):
         main_frame = tb.Frame(self.root)
         main_frame.pack(fill="both", expand=True)
 
         self._build_left_image_panel(main_frame)
+        self._build_mini_status_panel(main_frame)
         self._build_right_panel(main_frame)
 
     def _build_left_image_panel(self, parent):
@@ -131,14 +144,93 @@ class PipelineGUI:
         )
         panel.pack(side="left", fill="both")
         panel.pack_propagate(False)
+        self.left_image_panel = panel
 
         self.image_label = tb.Label(panel)
         self.image_label.pack(fill="both", expand=True)
         self.image_label.bind("<Double-Button-1>", lambda e: self._update_geometry(change=True))
 
+    def _build_mini_status_panel(self, parent):
+        panel = tk.Frame(
+            parent,
+            width=self.mini_status_panel_w,
+            height=self._scale_to_ui_size(self.left_panel_h),
+            borderwidth=0,
+            highlightthickness=0,
+        )
+        panel.pack_propagate(False)
+        self.mini_status_panel = panel
+
+        default_family = tkfont.nametofont("TkDefaultFont").actual("family")
+        self._mini_status_score_font = tkfont.Font(root=self.root, family=default_family, size=1, weight="bold")
+        self._mini_status_focus_font = tkfont.Font(root=self.root, family=default_family, size=1, weight="bold")
+        self.mini_status_score = tk.Label(
+            panel,
+            text=str(ScoreTable.active_table),
+            font=self._mini_status_score_font,
+            anchor="center",
+            justify="center",
+            borderwidth=0,
+            highlightthickness=0,
+            padx=0,
+            pady=0,
+        )
+        self.mini_status_score.place(x=0, y=0, relwidth=1, relheight=0.5)
+        self.mini_status_focus = tk.Label(
+            panel,
+            font=self._mini_status_focus_font,
+            anchor="center",
+            justify="center",
+            borderwidth=0,
+            highlightthickness=0,
+            padx=0,
+            pady=0,
+        )
+        self.mini_status_focus.place(x=0, rely=0.5, relwidth=1, relheight=0.5)
+        panel.bind("<Configure>", self._fit_mini_status_fonts)
+        self._refresh_mini_status_focus()
+        self._fit_mini_status_fonts()
+
+    def _fit_mini_status_fonts(self, event=None):
+        panel = self.mini_status_panel
+        width = event.width if event is not None else max(panel.winfo_width(), panel.winfo_reqwidth())
+        height = event.height if event is not None else max(panel.winfo_height(), panel.winfo_reqheight())
+        available_width = max(1, width - 2)
+        available_height = max(1, height // 2 - 2)
+
+        for font, text in (
+                (self._mini_status_score_font, "1"),
+                (self._mini_status_focus_font, self.mini_status_focus.cget("text")),
+        ):
+            best_size = 1
+            for size in range(1, 257):
+                font.configure(size=size)
+                if font.measure(text) > available_width or font.metrics("linespace") > available_height:
+                    break
+                best_size = size
+            font.configure(size=best_size)
+
+    def _refresh_mini_status_focus(self):
+        is_ok = not self._is_mini or self._mini_window_focused
+        self.mini_status_focus.configure(
+            text="✓" if is_ok else "⚠",
+            background="green" if is_ok else "red",
+        )
+        if hasattr(self, "mini_status_panel"):
+            self._fit_mini_status_fonts()
+
+    def _update_panel_visibility(self):
+        if self._is_mini:
+            self.right_panel.pack_forget()
+            self.mini_status_panel.pack(side="left", fill="y")
+        else:
+            self.mini_status_panel.pack_forget()
+            self.right_panel.pack(side="left", fill="both")
+
     def _build_right_panel(self, parent):
         panel = tb.Frame(parent, width=self.right_panel_w, height=self.right_panel_h)
         panel.pack(side="left", fill="both")
+        self.right_panel = panel
         panel.pack_propagate(False)
 
         self._build_log_display(panel)
@@ -211,33 +303,69 @@ class PipelineGUI:
         self.score_vars = {}
         self.score_labels = {}
         self._icons = {}
+        self.score_mode = tk.StringVar(value=ScoreTable.get_key())
 
         # real build
         panel = tb.Frame(parent)
         panel.pack(fill="both", expand=True)
-        header_row = tb.Frame(panel)
-        header_row.pack(fill="x")
-        tb.Label(header_row, text="Score Table", anchor="w").pack(side="top")
+        tb.Label(panel, text="Score Table", anchor="w").pack(side="top")
+        tab_bar = tb.Frame(panel)
+        tab_bar.pack(fill="x", pady=(4, 0))
 
-        # season radio
-        for season_key, season in SEASONS.items():
-            if season_key == "s*" and not Settings.testmode: continue  # too tall, breaks ui
-            tb.Radiobutton(
-                header_row,
-                text=season.name,
+        # Season navigation
+        season_area = tb.Frame(tab_bar)
+        season_area.pack(side="left", fill="x", expand=True)
+        self._score_tab_left = tb.Button(
+            season_area, text="◀", width=3,
+            bootstyle="secondary-outline",
+            command=lambda: self._scroll_score_seasons(-1),
+        )
+        self._score_tab_left.pack(side="left")
+        self._score_season_frame = tb.Frame(season_area)
+        self._score_season_frame.pack(side="left", fill="x", expand=True)
+        self._score_tab_right = tb.Button(
+            season_area, text="▶", width=3,
+            bootstyle="secondary-outline",
+            command=lambda: self._scroll_score_seasons(1),
+        )
+        self._score_tab_right.pack(side="left")
+
+        # Table selection
+        table_area = tb.Frame(tab_bar)
+        table_area.pack(side="right", padx=(5, 0))
+
+        self._score_table_buttons = []
+        button_styles = ["info-toolbutton", "success-toolbutton", "danger-toolbutton"]
+        for table_index in range(1, TABLES_PER_SEASON + 1):
+            btn = tb.Radiobutton(
+                table_area,
+                text=str(table_index),
                 variable=self.score_mode,
-                value=season_key,
-                command=self._on_score_mode_change
-            ).pack(side="left", padx=5)
+                value=f"{self._get_current_score_season()}:{table_index}",
+                command=self._on_score_mode_change,
+                bootstyle=button_styles[0] if not Settings.apply_map_tint else button_styles[table_index],
+                padding=4,
+            )
+            btn.pack(side="left", fill="x", expand=True)
+            self._score_table_buttons.append(btn)
+
+        # Seasons
+        self._score_seasons = [
+            (key, season)
+            for key, season in SEASONS.items()
+            if key != "s*" or Settings.testmode
+        ]
+
+        self._score_season_index = getattr(self, "_score_season_index", 0)
+        self._render_score_seasons()
 
         # splitting logic
         columns_frame = tb.Frame(panel)
         columns_frame.pack(fill="x")
-        active_keys = SEASONS[self.score_mode.get()].active_scores
         items = [
             (k, v)
             for k, v in ScoreTable.current().items()
-            if k in active_keys and v.enabled
+            if v.enabled
         ]
         nodes = [(k, [(k, v)]) for k, v in items if len(k) == 2]
         mods_raw = [(k, v) for k, v in items if len(k) > 2]
@@ -302,14 +430,46 @@ class PipelineGUI:
             if mod_item:
                 self._create_score_row(right, *mod_item)
 
+    def _get_current_score_season(self):
+        return self.score_mode.get().split(":")[0]
+
+    def _render_score_seasons(self):
+        for child in self._score_season_frame.winfo_children():
+            child.destroy()
+
+        visible_count = 4
+        total = len(self._score_seasons)
+        self._score_season_index = max(0, min(self._score_season_index, max(0, total - visible_count)))
+
+        visible = self._score_seasons[self._score_season_index:self._score_season_index + visible_count]
+
+        for season_key, season in visible:
+            tb.Radiobutton(
+                self._score_season_frame,
+                text=season.name,
+                variable=self.score_mode,
+                value=f"{season_key}:{self.score_mode.get().split(':')[1]}",
+                command=self._on_score_mode_change,
+                bootstyle="info-toolbutton",
+                padding=4,
+            ).pack(side="left", fill="x", expand=True)
+
+        self._score_tab_left.configure(state="normal" if self._score_season_index > 0 else "disabled")
+        self._score_tab_right.configure(
+            state="normal" if self._score_season_index + visible_count < total else "disabled")
+
+    def _scroll_score_seasons(self, direction):
+        self._score_season_index += direction
+        self._render_score_seasons()
+
     def _create_score_row(self, parent, display_key, entries):
         keys = [k for k, _ in entries]
         value = entries[0][1]
         row = tb.Frame(parent)
         row.pack(fill="x", expand=True)
 
-        enc_folder = get_path(["Images", "Encounter_minimal_1600"])
-        mod_folder = get_path(["Images", "Modifier_1600"])
+        enc_folder = get_path(["Images", "Encounter_bigForUI"])
+        mod_folder = get_path(["Images", "Modifier_bigForUI"])
         icon = self.create_icon(keys, enc_folder, mod_folder)
         self._icons[display_key + "_" + keys[0]] = icon
 
@@ -728,8 +888,9 @@ class PipelineGUI:
         try:
             loaded = ScoreTable.load()
             if loaded:
-                self.score_mode.set(ScoreTable.active_season)
+                self.score_mode.set(ScoreTable.get_key())
                 self._build_score_table(self.score_table_container)
+                self._refresh_mini_status_score()
                 self.log("Score Table imported")
                 self._schedule_pathfinder_rerun()
             elif not loaded and user_triggered:
@@ -746,9 +907,11 @@ class PipelineGUI:
         except Exception as e:
             self.log(f"Export error: {e}")
 
-    def _on_score_mode_change(self):
-        ScoreTable.active_season = self.score_mode.get()
-        self.log(f"Score mode changed to: {ScoreTable.active_season}")
+    def _on_score_mode_change(self, active_table: int = None):
+        season_key, table_index = self.score_mode.get().split(":")
+        ScoreTable.active_season = season_key
+        ScoreTable.active_table = int(table_index) if active_table is None else active_table
+        self.log(f"Score mode changed to: {ScoreTable.get_key()}")
         # rebuild UI completely
         self._build_score_table(self.score_table_container)
         self._schedule_pathfinder_rerun()
@@ -884,6 +1047,16 @@ class PipelineGUI:
 
         self.root.after(interval, self._blink_loop)
 
+    def _on_window_focus(self, event=None):
+        if event is not None and event.widget != self.root:
+            return
+
+        focused = self.root.focus_displayof() is not None
+        if focused != self._mini_window_focused:
+            self._mini_window_focused = focused
+            if self._is_mini:
+                self._refresh_mini_status_focus()
+
     def _schedule_pathfinder_rerun(self, delay=600):
         if self.last_map is None:
             return
@@ -906,6 +1079,7 @@ class PipelineGUI:
             ("auto", Settings.keyboard_input_autoscanner),
             ("halfauto", Settings.keyboard_input_halfautoscanner),
             ("fake_map", Settings.keyboard_input_fake_map),
+            ("switch_score", Settings.keyboard_input_switch_score),
         ]
         if Settings.keyboard_input:
             try:
@@ -923,6 +1097,10 @@ class PipelineGUI:
     def _on_keyboard_action(self, action):
         self.root.after(0, lambda: self._handle_keyboard_action(action))
 
+    def _refresh_mini_status_score(self):
+        self.mini_status_score.configure(text=str(ScoreTable.active_table))
+        self._fit_mini_status_fonts()
+
     def _handle_keyboard_action(self, action):
         if action == "auto":
             self.start_automatic_pipeline(from_key=True)
@@ -930,6 +1108,10 @@ class PipelineGUI:
             self.start_halfauto_pipeline(from_key=True)
         elif action == "fake_map" and Settings.testmode:
             self.open_fake_map_window()
+        elif action == "switch_score":
+            next_table = ScoreTable.active_table % TABLES_PER_SEASON + 1
+            self._on_score_mode_change(next_table)
+            self._refresh_mini_status_score()
 
     def shutdown(self):
         if self._kb_listener:

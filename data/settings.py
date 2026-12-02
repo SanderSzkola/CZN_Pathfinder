@@ -16,7 +16,7 @@ class Settings:
     # template params
     template_scale: float = 1.0
     screenshot_scale: float = 1.0
-    threshold: float = 0.97  # mod symbols are getting complex, keep this low
+    threshold: float = 0.4  # inverse, lower is better
     calibration_done = False
 
     # preview draw flags
@@ -26,6 +26,9 @@ class Settings:
     preview_draw_node_icons: bool = False
     preview_draw_fringe_marks: bool = True
     preview_draw_trim_overlay: bool = True
+    preview_threshold_background: bool = False
+    preview_draw_threshold_guides: bool = False
+    preview_draw_template_images: bool = True
 
     # ui
     darkmode: bool = True
@@ -41,6 +44,7 @@ class Settings:
     keyboard_input: bool = False
     keyboard_input_autoscanner: str = "s+1"
     keyboard_input_halfautoscanner: str = "s+2"
+    keyboard_input_switch_score: str = "q+1"
     keyboard_input_fake_map: str = "s+t"
     keyboard_input_fake_map_720: str = "4"
     keyboard_input_fake_map_1080: str = "5"
@@ -50,10 +54,11 @@ class Settings:
     testmode: bool = False
     request_admin: bool = False
     auto_import_score: bool = True
+    apply_map_tint: bool = False
     autoupdate: bool = True
     last_update_check: datetime | None = None
     remote_version: str | None = None
-    local_version: str | None = "v0.5.2"  # REMEMBER TO UPDATE BEFORE BUILD, or integrate into build somehow; -rc1
+    local_version: str | None = "v0.5.3"  # REMEMBER TO UPDATE BEFORE BUILD, or integrate into build somehow; -rc1
     target_app_name: str = "Chaos Zero Nightmare"
     mod_limits: dict[str, ModLimit] = deepcopy(DEFAULT_LIMITS)
 

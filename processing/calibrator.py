@@ -55,6 +55,6 @@ def get_initial_params(screenshot):
 
     template_scale = round(scale_h + 0.001, 3)
     template_scale = min(template_scale, 1.0)
-    threshold = 0.975
+    threshold = Settings.threshold
 
     return screenshot_scale, template_scale, threshold, w, h
