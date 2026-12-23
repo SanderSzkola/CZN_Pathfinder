@@ -31,6 +31,8 @@ from utils.path_converter import get_path
 from utils.version_checker import check_for_update
 
 
+VISIBLE_SEASON_COUNT = 4
+
 class PipelineGUI:
     def __init__(self, root, low_res=False, is_admin=False):
         self.root = root
@@ -356,7 +358,23 @@ class PipelineGUI:
             if key != "s*" or Settings.testmode
         ]
 
-        self._score_season_index = getattr(self, "_score_season_index", 0)
+        active_index = next(
+            (i for i, (key, _) in enumerate(self._score_seasons)
+             if key == ScoreTable.active_season),
+            0
+        )
+        index = getattr(self, "_score_season_index", active_index - 1)
+        relative_index = active_index - index
+
+        if relative_index <= 0:
+            index = active_index - 1
+        elif relative_index >= VISIBLE_SEASON_COUNT - 1:
+            index = active_index - 2
+
+        self._score_season_index = max(
+            0,
+            min(index, max(0, len(self._score_seasons) - VISIBLE_SEASON_COUNT))
+        )
         self._render_score_seasons()
 
         # splitting logic
@@ -437,11 +455,10 @@ class PipelineGUI:
         for child in self._score_season_frame.winfo_children():
             child.destroy()
 
-        visible_count = 4
         total = len(self._score_seasons)
-        self._score_season_index = max(0, min(self._score_season_index, max(0, total - visible_count)))
+        self._score_season_index = max(0, min(self._score_season_index, max(0, total - VISIBLE_SEASON_COUNT)))
 
-        visible = self._score_seasons[self._score_season_index:self._score_season_index + visible_count]
+        visible = self._score_seasons[self._score_season_index:self._score_season_index + VISIBLE_SEASON_COUNT]
 
         for season_key, season in visible:
             tb.Radiobutton(
@@ -456,7 +473,7 @@ class PipelineGUI:
 
         self._score_tab_left.configure(state="normal" if self._score_season_index > 0 else "disabled")
         self._score_tab_right.configure(
-            state="normal" if self._score_season_index + visible_count < total else "disabled")
+            state="normal" if self._score_season_index + VISIBLE_SEASON_COUNT < total else "disabled")
 
     def _scroll_score_seasons(self, direction):
         self._score_season_index += direction

@@ -134,12 +134,12 @@ SEASONS = {
 }
 
 DEFAULT_LIMITS = {
-    "SH": ModLimit("SH", "Shop", ["s12", "s3", "s4"], 2),
+    "SH": ModLimit("SH", "Shop", ["s12", "s3", "s4", "s5", "s6"], 3),
     "PE": ModLimit("PE", "Persona", ["s3"], 5),
     "DE": ModLimit("DE", "Desire", ["s4"], 4),
 }
 
-PASSTHROUGH_NODES = {
+PASSTHROUGH_NODES = {  # unavoidable nodes, do not require scoring
     "default": {"WA"},
     "s5": {"WA", "5M"},
     "s6": {"WA", "6D"},
