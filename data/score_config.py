@@ -28,7 +28,7 @@ class ModLimit:
             self.full_name = self.mod
 
 
-CURRENT_SEASON = "s5"  # REMEMBER TO UPDATE ON NEW SEASON
+CURRENT_SEASON = "s6"  # REMEMBER TO UPDATE ON NEW SEASON
 DEFAULT_VALUES = {          # additive, so RESH = RE + RESH
     "NO": ScoreItem(-5),    # normal
     "NOOR": ScoreItem(1),   # orb of chaos
@@ -94,6 +94,15 @@ SEASONS = {
         "RESH",
         "EV",
     ]),
+    "s6": Season("S6", [
+        "NO",
+        "NOOR",
+        "EL",
+        "ELOR",
+        "RE",
+        "RESH",
+        "EV",
+    ]),
     "s*": Season("All", [
         "NO",
         "NOOR",
@@ -133,4 +142,5 @@ DEFAULT_LIMITS = {
 PASSTHROUGH_NODES = {
     "default": {"WA"},
     "s5": {"WA", "5M"},
+    "s6": {"WA", "6D"},
 }
