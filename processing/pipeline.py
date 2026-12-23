@@ -51,9 +51,12 @@ def check_end(nodes, last_nodes):
         return False
     # strong check, <6 columns, single screenshot is enough
     non_empty_columns, _ = check_node_output_quality(nodes)
-    if non_empty_columns < 6 and nodes[-1].type == "RE" and (
-            nodes[-2].type == "RE" or  # same column must be rest
-            abs(nodes[-2].x - nodes[-1].x) > 10):  # other column
+    valid_ends = {"RE", "6D"}  # rest or s6 cooking
+    if (non_empty_columns < 6
+            and nodes[-1].type in valid_ends
+            and (
+            nodes[-2].type in valid_ends or  # same column must be rest
+            abs(nodes[-2].x - nodes[-1].x) > 10)):  # other column
         if Settings.testmode:
             print("[Testmode] Check end returned with strong check")
         return True
@@ -79,7 +82,7 @@ def check_end(nodes, last_nodes):
     if len_dif != 0:  # different len of last column -> not the same picture
         return False
     for n in nodes_last_column:
-        if n.type != "RE":
+        if n.type not in valid_ends:
             return False
     print("[Testmode] Check end returned with weak check")
     return True
