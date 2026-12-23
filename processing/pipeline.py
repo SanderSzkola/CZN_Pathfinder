@@ -82,7 +82,7 @@ def check_end(nodes, last_nodes):
     if len_dif != 0:  # different len of last column -> not the same picture
         return False
     for n in nodes_last_column:
-        if n.type != "RE":
+        if n.type not in valid_ends:
             return False
     print("[Testmode] Check end returned with weak check")
     return True
